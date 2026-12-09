@@ -32,6 +32,7 @@ class Client:
         system_prompt: str,
         temperature: float = 0.9,
         context_size: int | None = None,
+        json_mode: bool = False,
     ) -> str:
         self._validate_str(message, "message")
 
@@ -49,6 +50,17 @@ class Client:
         if context_size is not None:
             extra_body["options"] = {"num_ctx": context_size}
 
+        # json_mode asks the backend to constrain output to a valid JSON
+        # object (OpenAI "JSON mode"; Ollama's OpenAI-compatible endpoint
+        # maps it to its own grammar-constrained format=json). Without it,
+        # smaller local models occasionally emit almost-JSON -- e.g.
+        # llama3.1:8b dropping the closing brace -- which fails parsing and
+        # loses the AI commentary for that report. The prompt must still
+        # mention JSON, which REPORT_SYSTEM_PROMPT already does.
+        extra_kwargs = {}
+        if json_mode:
+            extra_kwargs["response_format"] = {"type": "json_object"}
+
         response = self.conn.chat.completions.create(
             model=self.model,
             temperature=temperature,
@@ -57,6 +69,7 @@ class Client:
                 {"role": "user", "content": message}
             ],
             extra_body=extra_body or None,
+            **extra_kwargs,
         )
 
         if response.choices[0].message.content is not None:

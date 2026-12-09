@@ -87,7 +87,19 @@ def _clip(text: str, max_chars: int) -> str:
     text = (text or "").strip()
     if len(text) <= max_chars:
         return text
-    return text[: max_chars - 1].rstrip() + "…"
+    cut = text[: max_chars - 1]
+    # The AI wraps numbers in <code>...</code>, so a blind cut can land
+    # mid-tag ("<co") or leave a <code> open. Telegram rejects the whole
+    # message on unbalanced HTML ("can't parse entities"), and Discord
+    # shows the fragment as literal text -- so drop any half-written tag
+    # and close a dangling <code> after adding the ellipsis.
+    last_lt = cut.rfind("<")
+    if last_lt > cut.rfind(">"):
+        cut = cut[:last_lt]
+    cut = cut.rstrip() + "…"
+    if cut.count("<code>") > cut.count("</code>"):
+        cut += "</code>"
+    return cut
 
 
 def _mini_report_jitter_line(metric: "models.NetworkMetric") -> str:
@@ -623,7 +635,7 @@ def main():
                     t.send_chat_action(ChatAction.TYPING)
                     raw_response = None
                     try:
-                        raw_response = netmon_ai.send_message(user_message, REPORT_SYSTEM_PROMPT, context_size=conf.ai_context_size)
+                        raw_response = netmon_ai.send_message(user_message, REPORT_SYSTEM_PROMPT, context_size=conf.ai_context_size, json_mode=True)
 
                         # Defensive cleanup: some models wrap JSON in ```json
                         # fences despite being told not to -- strip those if present.

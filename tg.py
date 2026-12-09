@@ -51,6 +51,17 @@ class Bot:
         return response.text
 
     def send_photo(self, photo: bytes, caption: str = "", parse_mode: str = "HTML") -> str:
+        # A full detailed report (template + three AI fields at their caps)
+        # can exceed the 1024-char caption limit, and truncating it would
+        # both lose the conclusion and risk cutting through an HTML tag,
+        # which makes Telegram reject the post outright. Instead, send the
+        # graph with just the report's title line as its caption and the
+        # full report as a follow-up text message (4096-char limit).
+        overflow_text = None
+        if len(caption) > _TELEGRAM_CAPTION_LIMIT:
+            overflow_text = caption
+            caption = caption.split("\n", 1)[0]
+
         url = f"https://api.telegram.org/bot{self.bot_token}/sendPhoto"
         payload = {
             "chat_id": self.chat_id,
@@ -64,6 +75,8 @@ class Bot:
 
         if response.status_code != 200:
             raise RuntimeError(f"Failed to send photo: {response.text}")
+        if overflow_text is not None:
+            return self.send_message(overflow_text, parse_mode)
         return response.text
 
     def send_chat_action(self, action: ChatAction = ChatAction.TYPING) -> str:
