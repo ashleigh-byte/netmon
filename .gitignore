@@ -6,3 +6,6 @@ __pycache__/
 .vscode/
 pyrightconfig.json
 graphs/*.png
+cve_products.json
+cve_watch_state.json
+cve_watch_state.json.tmp

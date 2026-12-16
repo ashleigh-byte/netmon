@@ -1,0 +1,164 @@
+[
+ {
+  "name": "Proxmox VE",
+  "keywords": [
+   "Proxmox"
+  ]
+ },
+ {
+  "name": "Linux kernel",
+  "keywords": [
+   "Linux kernel"
+  ],
+  "require": "In the Linux kernel|\\bLinux kernel (before|through|versions?)",
+  "alert_score": 9.0,
+  "list_score": 9.0,
+  "primary_score_only": true
+ },
+ {
+  "name": "OpenSSH",
+  "cpes": [
+   "cpe:2.3:a:openbsd:openssh"
+  ],
+  "keywords": [
+   "OpenSSH"
+  ],
+  "require": "\\bOpenSSH (before|through|\\d)|in OpenSSH|OpenSSH's|OpenSSH server|sshd"
+ },
+ {
+  "name": "OpenSSL",
+  "cpes": [
+   "cpe:2.3:a:openssl:openssl"
+  ]
+ },
+ {
+  "name": "Docker / runc / containerd",
+  "keywords": [
+   "Docker Engine",
+   "Moby",
+   "runc",
+   "containerd"
+  ],
+  "require": "Docker Engine|\\bMoby\\b|\\brunc\\b|\\bcontainerd\\b",
+  "exclude": "Docker Desktop"
+ },
+ {
+  "name": "Tailscale",
+  "keywords": [
+   "Tailscale"
+  ]
+ },
+ {
+  "name": "Home Assistant",
+  "keywords": [
+   "Home Assistant"
+  ]
+ },
+ {
+  "name": "nginx",
+  "cpes": [
+   "cpe:2.3:a:f5:nginx",
+   "cpe:2.3:a:nginx:nginx"
+  ],
+  "keywords": [
+   "NGINX Open Source"
+  ]
+ },
+ {
+  "name": "Nginx Proxy Manager",
+  "keywords": [
+   "Nginx Proxy Manager"
+  ]
+ },
+ {
+  "name": "PostgreSQL",
+  "cpes": [
+   "cpe:2.3:a:postgresql:postgresql"
+  ],
+  "keywords": [
+   "PostgreSQL"
+  ],
+  "require": "^PostgreSQL|in PostgreSQL (?!database)|PostgreSQL versions? before",
+  "exclude": "PostgreSQL Anonymizer|pgAdmin|pgBouncer|extension for PostgreSQL|PostgreSQL extension"
+ },
+ {
+  "name": "MariaDB",
+  "keywords": [
+   "MariaDB"
+  ],
+  "require": "MariaDB (Server|before|through|\\d)|in MariaDB"
+ },
+ {
+  "name": "Redis",
+  "cpes": [
+   "cpe:2.3:a:redis:redis"
+  ],
+  "keywords": [
+   "Redis is an"
+  ]
+ },
+ {
+  "name": "Grafana",
+  "keywords": [
+   "Grafana"
+  ]
+ },
+ {
+  "name": "Uptime Kuma",
+  "keywords": [
+   "Uptime Kuma"
+  ]
+ },
+ {
+  "name": "Plex Media Server",
+  "keywords": [
+   "Plex Media Server"
+  ]
+ },
+ {
+  "name": "Sonarr",
+  "keywords": [
+   "Sonarr"
+  ]
+ },
+ {
+  "name": "Radarr",
+  "keywords": [
+   "Radarr"
+  ]
+ },
+ {
+  "name": "qBittorrent",
+  "keywords": [
+   "qBittorrent"
+  ]
+ },
+ {
+  "name": "Portainer",
+  "keywords": [
+   "Portainer"
+  ]
+ },
+ {
+  "name": "WordPress core",
+  "keywords": [
+   "WordPress"
+  ],
+  "require": "WordPress (Core|before|through|versions?|\\d)|in WordPress\\b",
+  "exclude": "plugin|theme"
+ },
+ {
+  "name": "dnsmasq",
+  "keywords": [
+   "dnsmasq"
+  ],
+  "require": "^dnsmasq|\\bin dnsmasq|dnsmasq (before|through|v?\\d)",
+  "exclude": "InHand"
+ },
+ {
+  "name": "Pi-hole",
+  "keywords": [
+   "Pi-hole"
+  ]
+ }
+]

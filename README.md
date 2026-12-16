@@ -40,6 +40,8 @@ Every `SLEEP_TIME` seconds (default 1800 = 30 min, configurable):
 5. **24h AI Report:** Every `REPORT_CYCLE_COUNT` cycles (default 8, i.e. ~4h), generates a **24-hour trend graph** via `matplotlib` alongside a sarcastic LLM analysis of network load, speed fluctuations, and any notable new devices on the network.
 6. **Instant Outage Alerting:** Watches every cycle for an outright failed speed test or a degraded reading, alerting immediately rather than waiting for the next scheduled report (see [Instant Outage & Degradation Alerting](#instant-outage--degradation-alerting)).
 
+Separately, on its own timer: **CVE Watch** (optional) alerts you when software you run gets a new high-severity CVE (see [CVE Watch](#cve-watch-optional)).
+
 ---
 
 ## Tech Stack
@@ -240,6 +242,68 @@ Each cycle POSTs JSON like this:
 
 ---
 
+## CVE Watch (optional)
+
+`cve_watch.py` checks the [NVD](https://nvd.nist.gov) for CVEs in the software you actually run and alerts you through the same Telegram/Discord notifier when a new one scores **8.0 or higher** (CVSS, configurable). It's a separate entry point with its own systemd timer, so it never interferes with the speed test loop.
+
+**How it works:**
+
+* You list your software in `cve_products.json` (start from `cve_products.example.json`). Each product is matched by NVD keyword (exact phrase, then `require`/`exclude` regexes on the description to drop look-alikes) and/or CPE prefix. Keywords catch brand-new CVEs that NVD hasn't tagged with CPEs yet; CPEs suit generic names like `php` or `tor`.
+* Every run asks NVD what changed since the last run (so scores added later are picked up), keeps 180 days of matches in `cve_watch_state.json`, and alerts once per CVE, only for CVEs published in the last 30 days.
+* The **first run** backfills 90 days and records everything **without alerting**, so you aren't flooded with old CVEs.
+* If delivery fails (notifier or Home Assistant down), the alerts are retried on the next run rather than lost.
+* Per-product overrides: `alert_score` / `list_score`, and `primary_score_only` to use NVD's own score instead of the reporting CNA's. The example uses this for the Linux kernel, whose CNA scores many driver bugs 9.8, which would otherwise mean several alerts a day.
+
+Alerts look like this:
+
+```text
+🛡️ 2 new high-severity CVEs in your stack
+
+• CVE-2026-12345 9.8 CRITICAL (Apache HTTP Server): Use after free in mod_ssl in Apache HTTP Server 2.4.x …
+• CVE-2026-12346 8.8 HIGH (Valkey): In Valkey before 8.1.13, the Lua script …
+
+Matched by product name: check the version you run before acting.
+```
+
+**Setup:**
+
+```bash
+cp cve_products.example.json cve_products.json     # then edit it for your stack
+uv run cve_watch.py --dry-run                       # check matching; sends and saves nothing
+uv run cve_watch.py --test-alert                    # prove your notifier works
+uv run cve_watch.py                                 # first (seeding) run: takes a few minutes
+sudo cp systemd/cve-watch.* /etc/systemd/system/    # adjust User/paths inside first
+sudo systemctl daemon-reload && sudo systemctl enable --now cve-watch.timer
+```
+
+Settings (all optional, in `.env`): `CVE_ALERT_SCORE` (8.0), `CVE_LIST_SCORE` (7.0), `CVE_NOTIFY` (true), `CVE_WATCH_PRODUCTS`, `CVE_WATCH_STATE`, `NVD_API_KEY` (a free key makes runs take seconds instead of minutes; without one, requests are paced at NVD's public limit of 5 per 30 s), and `HOME_ASSISTANT_CVE_WEBHOOK_URL`.
+
+**Home Assistant:** with `HOME_ASSISTANT_CVE_WEBHOOK_URL` set, each run POSTs `{"last_check", "high_count", "products", "errors", "new_alerts": [...], "cves": [...]}`. Each CVE is `{"id", "product", "score", "severity", "published", "summary"}` and `cves` is the 40 newest at or above `CVE_LIST_SCORE`. A trigger-based template sensor keeps it across HA restarts:
+
+```yaml
+template:
+  - triggers:
+      - trigger: webhook
+        webhook_id: your-long-random-id
+        allowed_methods: [POST]
+        local_only: false
+    sensor:
+      - name: Stack security CVEs
+        unique_id: stack_security_cves
+        state: "{{ trigger.json.high_count | int(0) }}"
+        attributes:
+          last_check: "{{ trigger.json.last_check }}"
+          new_alerts: "{{ trigger.json.new_alerts }}"
+          cves: "{{ trigger.json.cves }}"
+```
+
+A Markdown card can then render `state_attr('sensor.stack_security_cves', 'cves')` as a table, and an automation on the `last_check` attribute can push `new_alerts` to your phone.
+
+> [!NOTE]
+> Matching is by product name, not by the exact version you run, so treat an alert as "go and check", not "you are vulnerable".
+
+---
+
 ## A Note on Measurement Mode
 
 netmon runs `speedtest --secure --single --json` (see `runner.py`) — the `--single` flag means the test uses **one TCP connection**. This is deliberate: a single stream approximates what one real application on your network would actually get, since it is subject to the same window-size and packet-loss limits any ordinary download faces.
@@ -428,6 +492,9 @@ netmon/
 ├── tg.py                          # Telegram bot dispatch helper
 ├── discord_hook.py                # Discord webhook dispatch helper
 ├── ha_hook.py                     # Optional Home Assistant webhook (per-cycle results)
+├── cve_watch.py                   # Optional CVE Watch: NVD checks for your software, own timer
+├── cve_products.example.json      # Example product list for CVE Watch
+├── systemd/                       # cve-watch.service + cve-watch.timer
 ├── config.py                      # Environment variable validation & config
 ├── notifier.py                    # Notifier protocol & shared chat-action enum
 ├── .env.example                   # Template for your .env config file
