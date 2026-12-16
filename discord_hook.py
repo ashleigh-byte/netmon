@@ -1,3 +1,4 @@
+import html
 import re
 import json
 import requests
@@ -8,6 +9,9 @@ _MD_SUBS = (
     (re.compile(r"<pre>(.*?)</pre>", re.DOTALL), r"```\1```"),
     (re.compile(r"<b>(.*?)</b>", re.DOTALL), r"**\1**"),
     (re.compile(r"<code>(.*?)</code>", re.DOTALL), r"`\1`"),
+    (re.compile(r"<i>(.*?)</i>", re.DOTALL), r"*\1*"),
+    # Embed descriptions support masked links, so keep the URL instead of stripping the tag.
+    (re.compile(r"<a href=\"([^\"]+)\">(.*?)</a>", re.DOTALL), r"[\2](\1)"),
     (re.compile(r"<[^>]+>"), ""),
 )
 
@@ -20,7 +24,8 @@ _DISCORD_EMBED_DESCRIPTION_LIMIT = 4096
 def _html_to_discord_md(text: str) -> str:
     for pattern, replacement in _MD_SUBS:
         text = pattern.sub(replacement, text)
-    return text.strip()
+    # Telegram HTML needs &lt; &gt; &amp; escapes; Discord markdown shows them literally.
+    return html.unescape(text).strip()
 
 
 def _safe_embed_description(text: str) -> str:
