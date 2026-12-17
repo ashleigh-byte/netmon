@@ -248,7 +248,7 @@ Each cycle POSTs JSON like this:
 
 **How it works:**
 
-* You list your software in `cve_products.json` (start from `cve_products.example.json`). Each product is matched by NVD keyword (exact phrase, then `require`/`exclude` regexes on the description to drop look-alikes) and/or CPE prefix. Keywords catch brand-new CVEs that NVD hasn't tagged with CPEs yet; CPEs suit generic names like `php` or `tor`.
+* You list your software in `cve_products.json` (start from `cve_products.example.json`). Each product is matched by NVD keyword (exact phrase, then `require`/`exclude` regexes on the description to drop look-alikes) and/or CPE prefix. Keywords catch brand-new CVEs that NVD hasn't tagged with CPEs yet; CPEs suit generic names like `php` or `tor`. A keyword only counts if it appears in the first 120 characters of the description (`CVE_KEYWORD_WINDOW`), where NVD names the affected product, so a CVE in some other app that merely mentions yours ("…stores data in InfluxDB…") doesn't alert you. Set `"keyword_window": 0` on a product to match anywhere (Grafana's own CVE texts often don't name Grafana).
 * Every run asks NVD what changed since the last run (so scores added later are picked up), keeps 180 days of matches in `cve_watch_state.json`, and alerts once per CVE, only for CVEs published in the last 30 days.
 * The **first run** backfills 90 days and records everything **without alerting**, so you aren't flooded with old CVEs.
 * If delivery fails (notifier or Home Assistant down), the alerts are retried on the next run rather than lost.
@@ -276,7 +276,7 @@ sudo cp systemd/cve-watch.* /etc/systemd/system/    # adjust User/paths inside f
 sudo systemctl daemon-reload && sudo systemctl enable --now cve-watch.timer
 ```
 
-Settings (all optional, in `.env`): `CVE_ALERT_SCORE` (8.0), `CVE_LIST_SCORE` (7.0), `CVE_NOTIFY` (true), `CVE_WATCH_PRODUCTS`, `CVE_WATCH_STATE`, `NVD_API_KEY` (a free key makes runs take seconds instead of minutes; without one, requests are paced at NVD's public limit of 5 per 30 s), and `HOME_ASSISTANT_CVE_WEBHOOK_URL`.
+Settings (all optional, in `.env`): `CVE_ALERT_SCORE` (8.0), `CVE_LIST_SCORE` (7.0), `CVE_KEYWORD_WINDOW` (120), `CVE_NOTIFY` (true), `CVE_WATCH_PRODUCTS`, `CVE_WATCH_STATE`, `NVD_API_KEY` (a free key makes runs take seconds instead of minutes; without one, requests are paced at NVD's public limit of 5 per 30 s), and `HOME_ASSISTANT_CVE_WEBHOOK_URL`.
 
 **Home Assistant:** with `HOME_ASSISTANT_CVE_WEBHOOK_URL` set, each run POSTs `{"last_check", "high_count", "products", "errors", "new_alerts": [...], "cves": [...]}`. Each CVE is `{"id", "product", "score", "severity", "published", "summary"}` and `cves` is the 40 newest at or above `CVE_LIST_SCORE`. A trigger-based template sensor keeps it across HA restarts:
 

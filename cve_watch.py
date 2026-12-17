@@ -18,6 +18,11 @@ systemd timer (systemd/cve-watch.timer) without restarting netmon:
 Matching: each product has NVD `keywords` (exact phrase, then `require`/`exclude` regexes
 on the description) and/or `cpes` (CPE prefixes, NVD virtualMatchString). Keywords catch
 new CVEs that NVD has not tagged with CPEs yet; CPEs avoid noise for generic names.
+A keyword match also needs the keyword in the first CVE_KEYWORD_WINDOW characters of the
+description (default 120), where NVD names the affected product, so a CVE in another app
+that merely mentions yours ("...during the InfluxDB tag migration") is skipped. Set a
+product's `keyword_window` to 0 to match anywhere (e.g. Grafana, whose CNA often omits
+the product name).
 Optional per-product `alert_score` / `list_score` override the global thresholds, and
 `primary_score_only` ignores scores from the reporting CNA and uses NVD's own (useful for
 the Linux kernel, whose CNA scores many driver bugs 9.8).
@@ -55,6 +60,9 @@ class Settings:
         self.state_file = os.getenv("CVE_WATCH_STATE", "cve_watch_state.json")
         self.alert_score = float(os.getenv("CVE_ALERT_SCORE", "8.0"))
         self.list_score = float(os.getenv("CVE_LIST_SCORE", "7.0"))
+        # Keyword matches must name the product this close to the start of the description
+        # (0 = anywhere). Per-product `keyword_window` overrides it.
+        self.keyword_window = int(os.getenv("CVE_KEYWORD_WINDOW", "120"))
         self.notify = os.getenv("CVE_NOTIFY", "true").strip().lower() not in ("0", "false", "no", "off")
         self.nvd_api_key = os.getenv("NVD_API_KEY", "").strip()
         self.ha_webhook_url = os.getenv("HOME_ASSISTANT_CVE_WEBHOOK_URL", "").strip()
@@ -119,6 +127,17 @@ def severity(score: float | None) -> str:
     return "CRITICAL" if score >= 9 else "HIGH" if score >= 7 else "MEDIUM" if score >= 4 else "LOW"
 
 
+def _near_start(desc: str, keywords: list[str], window: int) -> bool:
+    """True if any keyword starts within the first `window` characters (0 = anywhere)."""
+    if window <= 0:
+        return True
+    for kw in keywords:
+        m = re.search(re.escape(kw), desc, re.I)
+        if m and m.start() <= window:
+            return True
+    return False
+
+
 def _fetch(s: Settings, product: dict, start: str, end: str) -> dict:
     window = {"lastModStartDate": start, "lastModEndDate": end, "resultsPerPage": 2000}
     queries = [dict(window, keywordSearch=kw) for kw in product.get("keywords", [])]
@@ -126,6 +145,7 @@ def _fetch(s: Settings, product: dict, start: str, end: str) -> dict:
     default_require = "|".join(map(re.escape, product.get("keywords", []))) or ".*"
     require = re.compile(product.get("require", default_require), re.I)
     exclude = re.compile(product["exclude"], re.I) if product.get("exclude") else None
+    window = int(product.get("keyword_window", s.keyword_window))
     found: dict = {}
     for q in queries:
         index = 0
@@ -138,7 +158,8 @@ def _fetch(s: Settings, product: dict, start: str, end: str) -> dict:
                 if cve.get("vulnStatus") == "Rejected":
                     continue
                 desc = next((d["value"] for d in cve.get("descriptions", []) if d.get("lang") == "en"), "")
-                if "keywordSearch" in q and (not require.search(desc) or (exclude and exclude.search(desc))):
+                if "keywordSearch" in q and (not require.search(desc) or (exclude and exclude.search(desc))
+                                             or not _near_start(desc, product.get("keywords", []), window)):
                     continue
                 found[cve["id"]] = {
                     "desc": desc,
